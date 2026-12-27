@@ -1,5 +1,5 @@
--- Completion: nothing accepted by default (Enter is always Enter), one Tab for Copilot ghost text
--- and menu selections, partial ghost-text accept,
+-- Completion: VS Code-style Tab (takes the highlighted menu item, the first one by default; Copilot's
+-- ghost text when no menu is open), Enter is always Enter, partial ghost-text accept,
 -- and no buffer-word suggestions. Ghost-text styling lives in lua/plugins/ui/ghost-text.lua.
 
 local inline = vim.lsp.inline_completion
@@ -73,6 +73,14 @@ end
 vim.keymap.set("i", "<M-Right>", function()
   return not accept_partial("word") and "<M-Right>" or ""
 end, { expr = true, desc = "Accept Copilot Word" })
+vim.keymap.set("i", "<Right>", function()
+  return (ghost_dismissed() or not inline.get()) and "<Right>" or ""
+end, { expr = true, desc = "Accept Copilot Suggestion" })
+-- Ghostty sends Option+Right as <Esc>f, which arrives here as <M-f>. With no ghost text, move a word:
+-- unmapped, Neovim would leave insert mode and start an f motion.
+vim.keymap.set("i", "<M-f>", function()
+  return not accept_partial("word") and "<S-Right>" or ""
+end, { expr = true, desc = "Accept Copilot Word" })
 vim.keymap.set("i", "<M-C-Right>", function()
   return not accept_partial("line") and "<M-C-Right>" or ""
 end, { expr = true, desc = "Accept Copilot Line" })
@@ -86,12 +94,11 @@ return {
         return s ~= "buffer"
       end, opts.sources.default or {})
 
-      -- Nothing is ever accepted by default, so nothing ever needs a keystroke to ignore:
-      -- the menu starts with no item selected, moving through it doesn't insert anything, and
-      -- <CR> is always a newline. <C-y> still accepts explicitly (selecting the top item if none).
+      -- As in VS Code, the menu opens with its first item highlighted, ready for <Tab>, and moving
+      -- through it doesn't insert anything. Unlike VS Code, <CR> is always a newline, never an accept.
       opts.completion = opts.completion or {}
       opts.completion.list = vim.tbl_deep_extend("force", opts.completion.list or {}, {
-        selection = { preselect = false, auto_insert = false },
+        selection = { preselect = true, auto_insert = false },
       })
       opts.keymap["<CR>"] = { "fallback" }
 
@@ -111,8 +118,8 @@ return {
       end
 
       -- <Tab>, in order:
-      --   1. the menu item you selected (<C-n>/<Down>)
-      --   2. Copilot's ghost text, whole
+      --   1. the highlighted menu item (the first, unless you've moved)
+      --   2. Copilot's ghost text, whole (<C-e> closes an open menu to get at it)
       --   3. a next-edit suggestion (sidekick), then the next snippet placeholder
       --   4. a literal tab
       opts.keymap["<Tab>"] = {
