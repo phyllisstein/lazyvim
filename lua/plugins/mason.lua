@@ -5,6 +5,7 @@ return {
             "codelldb",
             "clangd",
             "fsautocomplete",
+            "stylelint-language-server",
         },
     },
 }
